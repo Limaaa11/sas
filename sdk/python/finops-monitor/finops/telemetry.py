@@ -1,0 +1,172 @@
+from __future__ import annotations
+
+import json
+import logging
+import os
+import sqlite3
+import threading
+import time
+import urllib.error
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict, dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+
+from finops.config import FinopsConfig
+
+logger = logging.getLogger("finops")
+
+DEFAULT_QUEUE_DB_PATH = str(Path.home() / ".finops" / "queue.db")
+RETRY_INTERVAL_SECONDS = 30
+MAX_QUEUE_BATCH = 50
+
+
+@dataclass
+class TelemetryEvent:
+    provider: str
+    model: str
+    input_tokens: int
+    output_tokens: int
+    latency_ms: int
+    status: str = "success"
+    error_code: str | None = None
+    request_id: str | None = None
+    timestamp: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+    def to_payload(self, api_key: str) -> dict:
+        payload = asdict(self)
+        payload["api_key"] = api_key
+        return payload
+
+
+class LocalQueue:
+    """SQLite-backed durable queue. Survives process restarts so events
+    aren't lost if the FinOps API is unreachable when the app exits.
+    """
+
+    def __init__(self, db_path: str):
+        self._db_path = db_path
+        os.makedirs(os.path.dirname(db_path) or ".", exist_ok=True)
+        self._lock = threading.Lock()
+        self._init_db()
+
+    def _connect(self) -> sqlite3.Connection:
+        return sqlite3.connect(self._db_path, timeout=5)
+
+    def _init_db(self) -> None:
+        with self._lock, self._connect() as conn:
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS pending_events (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    payload TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )
+                """
+            )
+
+    def push(self, payload: dict) -> None:
+        with self._lock, self._connect() as conn:
+            conn.execute(
+                "INSERT INTO pending_events (payload, created_at) VALUES (?, ?)",
+                (json.dumps(payload), datetime.now(timezone.utc).isoformat()),
+            )
+
+    def pop_batch(self, limit: int = MAX_QUEUE_BATCH) -> list[tuple[int, dict]]:
+        with self._lock, self._connect() as conn:
+            rows = conn.execute(
+                "SELECT id, payload FROM pending_events ORDER BY id ASC LIMIT ?", (limit,)
+            ).fetchall()
+        return [(row[0], json.loads(row[1])) for row in rows]
+
+    def delete(self, ids: list[int]) -> None:
+        if not ids:
+            return
+        with self._lock, self._connect() as conn:
+            conn.executemany("DELETE FROM pending_events WHERE id = ?", [(i,) for i in ids])
+
+    def size(self) -> int:
+        with self._lock, self._connect() as conn:
+            (count,) = conn.execute("SELECT COUNT(*) FROM pending_events").fetchone()
+        return count
+
+
+class TelemetryClient:
+    """Sends usage events to the FinOps ingest API without blocking the
+    caller. On failure, events are persisted to a local SQLite queue and
+    retried in the background — never raised back to the application.
+    """
+
+    def __init__(self, config: FinopsConfig):
+        self._config = config
+        self._queue = LocalQueue(config.queue_db_path or DEFAULT_QUEUE_DB_PATH) if not config.disabled else None
+        self._executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="finops-telemetry")
+        self._stop_event = threading.Event()
+        self._retry_thread: threading.Thread | None = None
+
+        if not config.disabled:
+            self._retry_thread = threading.Thread(target=self._retry_loop, daemon=True)
+            self._retry_thread.start()
+
+    def send(self, event: TelemetryEvent) -> None:
+        """Fire-and-forget. Returns immediately; the actual HTTP call happens
+        on a background thread."""
+        if self._config.disabled:
+            return
+        self._executor.submit(self._send_or_queue, event.to_payload(self._config.api_key))
+
+    def _send_or_queue(self, payload: dict) -> None:
+        try:
+            self._post(payload)
+        except Exception as exc:  # noqa: BLE001 - telemetry must never crash the app
+            logger.debug("finops: ingest failed (%s), queuing locally", exc)
+            try:
+                self._queue.push(payload)
+            except Exception:  # noqa: BLE001
+                logger.debug("finops: local queue write failed, dropping event")
+
+    def _post(self, payload: dict) -> None:
+        body = json.dumps(payload).encode("utf-8")
+        req = urllib.request.Request(
+            url=f"{self._config.api_url}/v1/ingest",
+            data=body,
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {self._config.api_key}",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=self._config.timeout_seconds) as resp:
+            if resp.status >= 400:
+                raise urllib.error.HTTPError(req.full_url, resp.status, "ingest failed", resp.headers, None)
+
+    def _retry_loop(self) -> None:
+        while not self._stop_event.wait(RETRY_INTERVAL_SECONDS):
+            self.flush_queue()
+
+    def flush_queue(self) -> None:
+        if self._queue is None:
+            return
+        batch = self._queue.pop_batch()
+        if not batch:
+            return
+
+        sent_ids = []
+        for row_id, payload in batch:
+            try:
+                self._post(payload)
+                sent_ids.append(row_id)
+            except Exception:  # noqa: BLE001
+                # Stop at first failure — API is likely still down, avoid hammering it.
+                break
+        self._queue.delete(sent_ids)
+
+    def pending_count(self) -> int:
+        return self._queue.size() if self._queue else 0
+
+    def close(self, wait: bool = True) -> None:
+        self._stop_event.set()
+        if self._retry_thread is not None:
+            self._retry_thread.join(timeout=1)
+        self._executor.shutdown(wait=wait)

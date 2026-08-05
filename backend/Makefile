@@ -1,0 +1,41 @@
+.PHONY: setup run test lint migrate migrate-down deploy build docker-run clean
+
+setup:
+	./scripts/setup.sh
+
+run:
+	./scripts/run.sh
+
+test:
+	pytest -v
+
+test-cov:
+	pytest --cov=app --cov-report=term-missing
+
+lint:
+	python -m py_compile app/**/*.py
+
+migrate:
+	alembic upgrade head
+
+migrate-down:
+	alembic downgrade -1
+
+migration:
+	alembic revision --autogenerate -m "$(name)"
+
+build:
+	docker build -t llm-guard-api:local .
+
+docker-run: build
+	docker run --rm -p 8000:8000 --env-file .env llm-guard-api:local
+
+deploy:
+	flyctl deploy --remote-only --strategy rolling
+
+logs:
+	flyctl logs
+
+clean:
+	find . -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
+	rm -rf .pytest_cache .coverage

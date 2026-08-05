@@ -55,7 +55,6 @@ Thumbs.db
 
 # Supabase local
 supabase/.branches/
-supabase/seed.sql
 
 # Logs
 *.log
