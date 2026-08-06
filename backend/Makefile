@@ -1,4 +1,4 @@
-.PHONY: setup run test lint migrate migrate-down deploy build docker-run clean
+.PHONY: setup run test test-cov lint format migrate migrate-down deploy build docker-run clean
 
 setup:
 	./scripts/setup.sh
@@ -13,7 +13,12 @@ test-cov:
 	pytest --cov=app --cov-report=term-missing
 
 lint:
-	python -m py_compile app/**/*.py
+	ruff check app tests
+	black --check app tests
+
+format:
+	ruff check --fix app tests
+	black app tests
 
 migrate:
 	alembic upgrade head

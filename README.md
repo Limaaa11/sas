@@ -51,11 +51,19 @@ We're looking for early adopters to test LLM-Guard with.
 
 | Phase | Weeks | Status |
 |-------|-------|--------|
-| 0: Validation | 1-2 | 🔄 Current |
-| 1: Core Infrastructure | 3-4 | ⏳ Coming |
-| 2: Dashboard MVP | 6-7 | ⏳ Coming |
-| 3: Alerts | 8 | ⏳ Coming |
+| 0: Validation | 1-2 | 🔄 Early adopter recruitment in progress |
+| 1: Core Infrastructure | 3-4 | ✅ Done — schema, FastAPI backend, Python SDK, Fly.io deploy |
+| 1.5: Security & Hardening | 5 | 🔄 Encryption/RLS/HMAC done; test coverage + lint being finished |
+| 2: Dashboard MVP | 6-7 | 🔄 In progress — Next.js scaffold |
+| 3: Alerts | 8 | ✅ AlertDispatcher (Discord/Telegram) done in backend |
 | Launch | 11-12 | 🚀 Target |
+
+## What's Implemented
+
+- **Database** ([supabase/schema.sql](supabase/schema.sql)): all core tables, indexes, RLS policies, encrypted API key storage, audit log, optional TimescaleDB hypertable block. Alembic migration + seed script included.
+- **Backend** ([backend/](backend/)): FastAPI app with `/v1/ingest`, `/v1/projects`, `/v1/projects/{id}/usage`, `/v1/alerts`, `/v1/me`, LGPD data export/delete endpoints. JWT auth via Supabase, HMAC-signed ingest, rate limiting, structured logging, Sentry hook.
+- **SDK** ([sdk/python/finops-monitor/](sdk/python/finops-monitor/)): zero-dependency Python client wrapping OpenAI/Anthropic/Gemini, async telemetry with local SQLite retry queue.
+- **Deploy**: Dockerfile (multi-stage) + `fly.toml` (rolling deploy, health checks) + GitHub Actions (test → deploy → auto-rollback on failure).
 
 ## Support
 
@@ -65,5 +73,5 @@ We're looking for early adopters to test LLM-Guard with.
 
 ---
 
-**Status:** Pre-launch validation phase  
+**Status:** Phase 1 (core infrastructure) complete — Phase 2 (dashboard) in progress  
 **Last Updated:** August 2026

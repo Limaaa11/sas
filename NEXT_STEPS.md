@@ -1,6 +1,6 @@
 # 📋 Próximos Passos - LLM-Guard
 
-## 🎯 Fase 0 - Status: INICIADA
+## 🎯 Fase 0 - Status: INICIADA (paralela à Fase 1, já concluída em código)
 
 ### ✅ Completo
 - [x] README.md com proposta de valor
@@ -9,6 +9,12 @@
 - [x] Early adopters strategy
 - [x] GitHub setup (issues templates)
 - [x] Commit inicial
+
+> **Nota:** A Fase 1 (Core Infrastructure) já foi implementada em código antes da
+> validação de PMF ter sido formalmente fechada — schema SQL, backend FastAPI,
+> SDK Python e pipeline de deploy no Fly.io estão prontos em `backend/`, `sdk/`
+> e `supabase/`. O recrutamento de early adopters abaixo continua sendo o passo
+> real pendente; não é mais um bloqueador técnico, é validação de mercado.
 
 ### 🔄 Em Progresso (Fazer AGORA)
 
@@ -100,18 +106,23 @@ Pain Point Validation:  3+ mentions same problem
 
 ---
 
-## 🚀 Phase 1 Readiness
+## 🚀 Phase 1 — Status: ✅ Done
 
-Once Fase 0 is validated, next is **Fase 1: Core Infrastructure** (Weeks 3-4)
+**What was built (in `backend/`, `sdk/python/finops-monitor/`, `supabase/`):**
+1. ✅ Supabase schema (database, RLS, auth wiring) — [supabase/schema.sql](supabase/schema.sql)
+2. ✅ FastAPI backend (projects, usage, alerts, ingest, auth/LGPD routers)
+3. ✅ SDK Python (`finops-monitor`, zero required deps, local retry queue)
+4. ✅ Ingest endpoint `/v1/ingest` (HMAC-ready, rate-limited, cost calculator)
+5. ✅ Fly.io deploy pipeline (Dockerfile, `fly.toml`, GitHub Actions with auto-rollback)
+6. 🔄 Dashboard (Next.js) — scaffold in progress, see `frontend/` once created
 
-**What gets built:**
-1. Supabase setup (database, auth)
-2. FastAPI backend skeleton
-3. SDK Python prototype
-4. Ingest endpoint `/v1/ingest`
-5. Dashboard stub (Next.js)
+**Remaining before calling Phase 1.5 fully closed:**
+- [x] Encryption, RLS, HMAC, rate limiting (already in code)
+- [x] Test coverage for `projects`/`usage`/`auth` routers (added — see `backend/tests/`)
+- [x] Lint tooling wired (`ruff` + `black`, see `backend/Makefile`)
+- [ ] Run `make format` once locally/in CI and confirm clean — not yet executed (no Python runtime in this environment)
 
-See: `PHASE_0.md` for full details
+See: `PHASE_0.md` for full Fase 0 details
 
 ---
 
