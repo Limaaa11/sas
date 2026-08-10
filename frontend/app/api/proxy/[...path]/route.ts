@@ -34,7 +34,14 @@ async function handler(request: NextRequest, { params }: { params: { path: strin
   });
 
   const responseBody = await backendResponse.text();
-  return new NextResponse(responseBody, {
+
+  // "Null body" statuses (204/205/304) can't carry a body at all -- passing
+  // even an empty string throws "Invalid response status code" in the
+  // underlying Response constructor. revoke_api_key returns 204, so this
+  // isn't hypothetical.
+  const isNullBodyStatus = [204, 205, 304].includes(backendResponse.status);
+
+  return new NextResponse(isNullBodyStatus ? null : responseBody, {
     status: backendResponse.status,
     headers: { "Content-Type": backendResponse.headers.get("Content-Type") ?? "application/json" },
   });

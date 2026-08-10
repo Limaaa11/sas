@@ -75,7 +75,8 @@ function ProjectBudgetRow({
   usage: { data?: UsageSummary; isLoading: boolean; isError: boolean };
 }) {
   const spent = usage.data?.total_cost_usd ?? 0;
-  const percentUsed = project.monthly_budget_usd > 0 ? (spent / project.monthly_budget_usd) * 100 : 0;
+  const percentUsed =
+    project.monthly_budget_usd > 0 ? (spent / project.monthly_budget_usd) * 100 : 0;
   const isOverBudget = percentUsed >= 100;
   const isNearBudget = percentUsed >= 80 && percentUsed < 100;
 
@@ -96,7 +97,11 @@ function ProjectBudgetRow({
           <span
             className={cn(
               "shrink-0 text-sm font-semibold tabular-nums",
-              isOverBudget ? "text-destructive" : isNearBudget ? "text-amber-500" : "text-foreground"
+              isOverBudget
+                ? "text-destructive"
+                : isNearBudget
+                  ? "text-amber-500"
+                  : "text-foreground"
             )}
           >
             {percentUsed.toFixed(1)}%

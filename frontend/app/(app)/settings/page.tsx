@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
+import { ApiKeysPanel } from "@/components/api-keys-panel";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { apiFetch } from "@/lib/api";
@@ -191,6 +192,8 @@ function ProjectSettingsForm({ project }: { project: Project }) {
           </form>
         </CardContent>
       </Card>
+
+      <ApiKeysPanel projectId={project.id} />
     </div>
   );
 }
