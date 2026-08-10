@@ -30,13 +30,13 @@ migration:
 	alembic revision --autogenerate -m "$(name)"
 
 build:
-	docker build -t llm-guard-api:local .
+	docker build -f Dockerfile -t llm-guard-api:local ..
 
 docker-run: build
 	docker run --rm -p 8000:8000 --env-file .env llm-guard-api:local
 
 deploy:
-	flyctl deploy --remote-only --strategy rolling
+	cd .. && flyctl deploy . --config backend/fly.toml --dockerfile backend/Dockerfile --remote-only --strategy rolling
 
 logs:
 	flyctl logs

@@ -1,0 +1,27 @@
+.git
+.github
+*.md
+
+# Frontend isn't part of the backend image; excluding it keeps the build
+# context (and node_modules in particular) out of the upload.
+frontend/node_modules
+frontend/.next
+frontend/out
+
+backend/.venv
+backend/venv
+backend/env
+backend/__pycache__
+backend/**/__pycache__
+backend/*.pyc
+backend/.pytest_cache
+backend/.coverage
+backend/.mypy_cache
+backend/tests
+backend/scripts
+backend/Makefile
+backend/.env
+backend/.env.*
+!backend/.env.example
+
+supabase/.branches
