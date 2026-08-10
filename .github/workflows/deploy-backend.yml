@@ -50,7 +50,6 @@ jobs:
           SUPABASE_URL: "https://test.supabase.co"
           SUPABASE_ANON_KEY: "test-anon-key"
           SUPABASE_SERVICE_ROLE_KEY: "test-service-key"
-          SUPABASE_JWT_SECRET: "test-jwt-secret"
           ENCRYPTION_KEY: "Uglv7o8pYNUGEZBSsgfm9l8mOj75GwbxBbyT2o4HTIc="
         run: pytest -v
 
@@ -59,9 +58,6 @@ jobs:
     needs: test
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: backend
     concurrency:
       group: deploy-backend-production
       cancel-in-progress: false
@@ -70,9 +66,11 @@ jobs:
 
       - uses: superfly/flyctl-actions/setup-flyctl@master
 
+      # Build context is the repo root (not backend/) so the image can
+      # reach supabase/schema.sql -- see the comment atop backend/Dockerfile.
       - name: Deploy (rolling, health-checked)
         id: deploy
-        run: flyctl deploy --remote-only --strategy rolling
+        run: flyctl deploy . --config backend/fly.toml --dockerfile backend/Dockerfile --remote-only --strategy rolling
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
 
@@ -80,6 +78,6 @@ jobs:
         if: failure() && steps.deploy.outcome == 'failure'
         run: |
           echo "Deploy failed health checks — rolling back to previous release"
-          flyctl releases rollback --yes
+          flyctl releases rollback --config backend/fly.toml --yes
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
