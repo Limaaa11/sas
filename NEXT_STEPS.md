@@ -10,11 +10,14 @@
 - [x] GitHub setup (issues templates)
 - [x] Commit inicial
 
-> **Nota:** A Fase 1 (Core Infrastructure) já foi implementada em código antes da
-> validação de PMF ter sido formalmente fechada — schema SQL, backend FastAPI,
-> SDK Python e pipeline de deploy no Fly.io estão prontos em `backend/`, `sdk/`
-> e `supabase/`. O recrutamento de early adopters abaixo continua sendo o passo
-> real pendente; não é mais um bloqueador técnico, é validação de mercado.
+> **Nota:** As Fases 1 e 2 (Core Infrastructure + Dashboard) já foram implementadas
+> e **deployadas** antes da validação de PMF ter sido formalmente fechada — schema
+> SQL aplicado num projeto Supabase real, backend FastAPI no ar no Fly.io
+> (https://llm-guard-api.fly.dev), SDK Python testado contra o backend real, e
+> dashboard Next.js no ar na Vercel (https://sas-steel.vercel.app), com login
+> GitHub OAuth, criação de projeto e ingest de uso verificados de ponta a ponta.
+> O recrutamento de early adopters abaixo continua sendo o passo real pendente;
+> não é mais um bloqueador técnico, é validação de mercado.
 
 ### 🔄 Em Progresso (Fazer AGORA)
 
@@ -106,21 +109,20 @@ Pain Point Validation:  3+ mentions same problem
 
 ---
 
-## 🚀 Phase 1 — Status: ✅ Done
+## 🚀 Phase 1 & 2 — Status: ✅ Done, deployed, verified end-to-end
 
-**What was built (in `backend/`, `sdk/python/finops-monitor/`, `supabase/`):**
-1. ✅ Supabase schema (database, RLS, auth wiring) — [supabase/schema.sql](supabase/schema.sql)
-2. ✅ FastAPI backend (projects, usage, alerts, ingest, auth/LGPD routers)
-3. ✅ SDK Python (`finops-monitor`, zero required deps, local retry queue)
-4. ✅ Ingest endpoint `/v1/ingest` (HMAC-ready, rate-limited, cost calculator)
+**What was built and is live:**
+1. ✅ Supabase schema applied to a live project — [supabase/schema.sql](supabase/schema.sql)
+2. ✅ FastAPI backend (projects, usage, alerts, ingest, auth/LGPD routers), deployed to Fly.io — https://llm-guard-api.fly.dev
+3. ✅ SDK Python (`finops-monitor`, zero required deps, local retry queue) — tested against the live backend
+4. ✅ Ingest endpoint `/v1/ingest` (rate-limited, cost calculator) — verified with a real SDK call end-to-end
 5. ✅ Fly.io deploy pipeline (Dockerfile, `fly.toml`, GitHub Actions with auto-rollback)
-6. 🔄 Dashboard (Next.js) — scaffold in progress, see `frontend/` once created
+6. ✅ Dashboard (Next.js), deployed to Vercel — https://sas-steel.vercel.app — GitHub OAuth login, project creation, usage charts, logs table all working against the live backend
 
-**Remaining before calling Phase 1.5 fully closed:**
-- [x] Encryption, RLS, HMAC, rate limiting (already in code)
-- [x] Test coverage for `projects`/`usage`/`auth` routers (added — see `backend/tests/`)
-- [x] Lint tooling wired (`ruff` + `black`, see `backend/Makefile`)
-- [ ] Run `make format` once locally/in CI and confirm clean — not yet executed (no Python runtime in this environment)
+**Known gaps (small, not blockers):**
+- [ ] HMAC request signing exists (`sign_payload`/`verify_signature`, tested) but isn't enforced on `/v1/ingest` yet
+- [ ] `/logs` page has no route yet (sidebar links to it; `LogsTable` component exists, just needs a page)
+- [ ] `FLY_API_TOKEN` GitHub secret unconfirmed — needed for CI to auto-deploy on push to `main`
 
 See: `PHASE_0.md` for full Fase 0 details
 
@@ -136,6 +138,6 @@ Questions? Open a GitHub Issue or check:
 
 ---
 
-**Current Date:** August 5, 2026  
-**Phase Status:** 🔄 In Progress  
+**Current Date:** August 10, 2026  
+**Phase Status:** Phases 1 & 2 live and verified end-to-end. Phase 0 (early adopter validation) is the open item.  
 **Target Launch:** Week 11-12 (public)

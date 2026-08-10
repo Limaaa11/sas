@@ -51,19 +51,20 @@ We're looking for early adopters to test LLM-Guard with.
 
 | Phase | Weeks | Status |
 |-------|-------|--------|
-| 0: Validation | 1-2 | 🔄 Early adopter recruitment in progress |
-| 1: Core Infrastructure | 3-4 | ✅ Done — schema, FastAPI backend, Python SDK, Fly.io deploy |
-| 1.5: Security & Hardening | 5 | 🔄 Encryption/RLS/HMAC done; test coverage + lint being finished |
-| 2: Dashboard MVP | 6-7 | 🔄 In progress — Next.js scaffold |
+| 0: Validation | 1-2 | 🔄 Not started — early adopter recruitment is the open blocker |
+| 1: Core Infrastructure | 3-4 | ✅ Done — schema, FastAPI backend, Python SDK, deployed to Fly.io |
+| 1.5: Security & Hardening | 5 | 🔄 Encryption/RLS done, test coverage + lint clean; HMAC signing helper exists but isn't wired into `/v1/ingest` yet |
+| 2: Dashboard MVP | 6-7 | ✅ Live — deployed to Vercel, verified end-to-end (GitHub OAuth → create project → SDK ingest → dashboard) |
 | 3: Alerts | 8 | ✅ AlertDispatcher (Discord/Telegram) done in backend |
 | Launch | 11-12 | 🚀 Target |
 
 ## What's Implemented
 
-- **Database** ([supabase/schema.sql](supabase/schema.sql)): all core tables, indexes, RLS policies, encrypted API key storage, audit log, optional TimescaleDB hypertable block. Alembic migration + seed script included.
-- **Backend** ([backend/](backend/)): FastAPI app with `/v1/ingest`, `/v1/projects`, `/v1/projects/{id}/usage`, `/v1/alerts`, `/v1/me`, LGPD data export/delete endpoints. JWT auth via Supabase, HMAC-signed ingest, rate limiting, structured logging, Sentry hook.
+- **Database** ([supabase/schema.sql](supabase/schema.sql)): all core tables, indexes, RLS policies, encrypted API key storage, audit log, optional TimescaleDB hypertable block. Applied to a live Supabase project, with a synced `auth.users` → `public.users` trigger.
+- **Backend** ([backend/](backend/)): FastAPI app with `/v1/ingest`, `/v1/projects`, `/v1/projects/{id}/usage`, `/v1/alerts`, `/v1/me`, LGPD data export/delete endpoints. Deployed to Fly.io. Session auth is verified against Supabase's own `/auth/v1/user` endpoint (not a local shared secret), rate limiting, structured logging, Sentry hook.
+- **Frontend** ([frontend/](frontend/)): Next.js 14 dashboard deployed to Vercel — GitHub OAuth login, project creation, usage charts, logs table. Talks to the backend through a same-origin `/api/proxy/*` route so the browser never holds a backend-scoped token.
 - **SDK** ([sdk/python/finops-monitor/](sdk/python/finops-monitor/)): zero-dependency Python client wrapping OpenAI/Anthropic/Gemini, async telemetry with local SQLite retry queue.
-- **Deploy**: Dockerfile (multi-stage) + `fly.toml` (rolling deploy, health checks) + GitHub Actions (test → deploy → auto-rollback on failure).
+- **Deploy**: Dockerfile (multi-stage, repo-root build context) + `fly.toml` (rolling deploy, health checks) + GitHub Actions (test → deploy → auto-rollback on failure).
 
 ## Support
 
@@ -73,5 +74,5 @@ We're looking for early adopters to test LLM-Guard with.
 
 ---
 
-**Status:** Phase 1 (core infrastructure) complete — Phase 2 (dashboard) in progress  
+**Status:** Phase 1 & 2 complete and live — [dashboard](https://sas-steel.vercel.app) and [backend](https://llm-guard-api.fly.dev) deployed. Phase 0 (early adopter validation) is the open item.  
 **Last Updated:** August 2026
