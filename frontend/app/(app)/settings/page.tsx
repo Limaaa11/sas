@@ -27,7 +27,9 @@ export default function SettingsPage() {
   }
 
   if (!project) {
-    return <p className="text-sm text-muted-foreground">Create a project first to edit its settings.</p>;
+    return (
+      <p className="text-sm text-muted-foreground">Create a project first to edit its settings.</p>
+    );
   }
 
   return <ProjectSettingsForm project={project} />;
@@ -81,7 +83,9 @@ function ProjectSettingsForm({ project }: { project: Project }) {
                 {...register("name")}
                 className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
               />
-              {errors.name && <p className="mt-1 text-xs text-destructive">{errors.name.message}</p>}
+              {errors.name && (
+                <p className="mt-1 text-xs text-destructive">{errors.name.message}</p>
+              )}
             </div>
 
             <div>
@@ -101,7 +105,9 @@ function ProjectSettingsForm({ project }: { project: Project }) {
               {mutation.isPending ? "Saving..." : "Save changes"}
             </Button>
             {mutation.isSuccess && <p className="text-xs text-muted-foreground">Saved.</p>}
-            {mutation.isError && <p className="text-xs text-destructive">Failed to save. Try again.</p>}
+            {mutation.isError && (
+              <p className="text-xs text-destructive">Failed to save. Try again.</p>
+            )}
           </form>
         </CardContent>
       </Card>

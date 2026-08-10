@@ -36,7 +36,10 @@ function computeTrend(dailyCosts: DailyCost[]): { value: number; positive: boole
 
 export function Overview({ project }: { project: Project }) {
   const [rangeDays, setRangeDays] = useState(30);
-  const from = useMemo(() => new Date(Date.now() - rangeDays * 86_400_000).toISOString(), [rangeDays]);
+  const from = useMemo(
+    () => new Date(Date.now() - rangeDays * 86_400_000).toISOString(),
+    [rangeDays]
+  );
 
   const {
     data: usage,
@@ -103,8 +106,15 @@ export function Overview({ project }: { project: Project }) {
   );
 }
 
-function KpiGrid({ project, usage }: { project: Project; usage: NonNullable<ReturnType<typeof useProjectUsage>["data"]> }) {
-  const percentUsed = project.monthly_budget_usd > 0 ? (usage.total_cost_usd / project.monthly_budget_usd) * 100 : 0;
+function KpiGrid({
+  project,
+  usage,
+}: {
+  project: Project;
+  usage: NonNullable<ReturnType<typeof useProjectUsage>["data"]>;
+}) {
+  const percentUsed =
+    project.monthly_budget_usd > 0 ? (usage.total_cost_usd / project.monthly_budget_usd) * 100 : 0;
   const trend = computeTrend(usage.daily_costs);
 
   return (
@@ -116,7 +126,11 @@ function KpiGrid({ project, usage }: { project: Project; usage: NonNullable<Retu
         value={`${percentUsed.toFixed(1)}%`}
         hint={percentUsed >= 80 ? "Approaching budget limit" : undefined}
       />
-      <KpiCard label="7-day trend" value={trend ? `${trend.value > 0 ? "+" : ""}${trend.value.toFixed(1)}%` : "—"} trend={trend} />
+      <KpiCard
+        label="7-day trend"
+        value={trend ? `${trend.value > 0 ? "+" : ""}${trend.value.toFixed(1)}%` : "—"}
+        trend={trend}
+      />
     </div>
   );
 }

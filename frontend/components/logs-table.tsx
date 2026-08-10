@@ -52,7 +52,9 @@ const columns: ColumnDef<UsageLog>[] = [
         <span
           className={cn(
             "rounded-full px-2 py-0.5 text-xs font-medium",
-            status === "success" ? "bg-emerald-500/15 text-emerald-500" : "bg-destructive/15 text-destructive"
+            status === "success"
+              ? "bg-emerald-500/15 text-emerald-500"
+              : "bg-destructive/15 text-destructive"
           )}
         >
           {status}
@@ -134,7 +136,10 @@ export function LogsTable({ projectId }: { projectId: string }) {
           <tbody>
             {isLoading ? (
               <tr>
-                <td colSpan={columns.length} className="px-4 py-8 text-center text-muted-foreground">
+                <td
+                  colSpan={columns.length}
+                  className="px-4 py-8 text-center text-muted-foreground"
+                >
                   Loading...
                 </td>
               </tr>
@@ -146,7 +151,10 @@ export function LogsTable({ projectId }: { projectId: string }) {
               </tr>
             ) : table.getRowModel().rows.length === 0 ? (
               <tr>
-                <td colSpan={columns.length} className="px-4 py-8 text-center text-muted-foreground">
+                <td
+                  colSpan={columns.length}
+                  className="px-4 py-8 text-center text-muted-foreground"
+                >
                   No usage logs yet.
                 </td>
               </tr>
@@ -174,10 +182,20 @@ export function LogsTable({ projectId }: { projectId: string }) {
           Page {page} of {totalPages} {isFetching && "· refreshing..."}
         </span>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={page <= 1}
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+          >
             Previous
           </Button>
-          <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={page >= totalPages}
+            onClick={() => setPage((p) => p + 1)}
+          >
             Next
           </Button>
         </div>

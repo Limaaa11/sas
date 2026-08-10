@@ -19,7 +19,9 @@ export function KpiCard({ label, value, hint, trend }: KpiCardProps) {
         <div className="text-2xl font-semibold">{value}</div>
         {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
         {trend && (
-          <p className={cn("mt-1 text-xs", trend.positive ? "text-emerald-500" : "text-destructive")}>
+          <p
+            className={cn("mt-1 text-xs", trend.positive ? "text-emerald-500" : "text-destructive")}
+          >
             {trend.value > 0 ? "+" : ""}
             {trend.value.toFixed(1)}% vs last period
           </p>

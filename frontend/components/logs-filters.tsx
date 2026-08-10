@@ -10,7 +10,13 @@ interface LogsFiltersProps {
   onReset: () => void;
 }
 
-export function LogsFilters({ model, status, onModelChange, onStatusChange, onReset }: LogsFiltersProps) {
+export function LogsFilters({
+  model,
+  status,
+  onModelChange,
+  onStatusChange,
+  onReset,
+}: LogsFiltersProps) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <input

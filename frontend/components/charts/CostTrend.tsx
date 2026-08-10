@@ -23,6 +23,8 @@ export function CostTrend({ data }: { data: DailyCost[] }) {
 
 export function EmptyChart({ label }: { label: string }) {
   return (
-    <div className="flex h-72 items-center justify-center text-sm text-muted-foreground">{label}</div>
+    <div className="flex h-72 items-center justify-center text-sm text-muted-foreground">
+      {label}
+    </div>
   );
 }

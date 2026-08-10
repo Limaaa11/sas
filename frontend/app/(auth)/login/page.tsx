@@ -12,7 +12,9 @@ export default function LoginPage() {
     <main className="flex min-h-screen items-center justify-center px-6">
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <CardTitle className="text-center text-lg text-foreground">Sign in to LLM-Guard</CardTitle>
+          <CardTitle className="text-center text-lg text-foreground">
+            Sign in to LLM-Guard
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <Button className="w-full" disabled={isLoading} onClick={() => void signInWithGitHub()}>
