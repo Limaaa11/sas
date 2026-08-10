@@ -1,4 +1,5 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -17,7 +18,7 @@ class UsageLogIngestRequest(BaseModel):
     status: str = Field(default="success")
     error_code: str | None = None
     request_id: str | None = None
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
     @field_validator("provider")
     @classmethod
@@ -37,7 +38,7 @@ class UsageLogIngestRequest(BaseModel):
     @field_validator("timestamp", mode="before")
     @classmethod
     def default_timestamp(cls, v: datetime | None) -> datetime:
-        return v or datetime.now(timezone.utc)
+        return v or datetime.now(UTC)
 
 
 class UsageLogIngestResponse(BaseModel):
@@ -73,7 +74,7 @@ class UsageSummary(BaseModel):
 
 
 class UsageLogOut(BaseModel):
-    id: str
+    id: UUID
     timestamp: datetime
     model: str
     provider: str

@@ -1,10 +1,10 @@
 import os
+import uuid
 
 os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://postgres:postgres@localhost:5432/finops_test")
 os.environ.setdefault("SUPABASE_URL", "https://test.supabase.co")
 os.environ.setdefault("SUPABASE_ANON_KEY", "test-anon-key")
 os.environ.setdefault("SUPABASE_SERVICE_ROLE_KEY", "test-service-key")
-os.environ.setdefault("SUPABASE_JWT_SECRET", "test-jwt-secret")
 os.environ.setdefault("ENCRYPTION_KEY", "Uglv7o8pYNUGEZBSsgfm9l8mOj75GwbxBbyT2o4HTIc=")
 
 from collections.abc import AsyncGenerator
@@ -57,8 +57,8 @@ async def db_session() -> AsyncGenerator[AsyncSession, None]:
     async with session_factory() as session:
         session.add_all(
             [
-                User(id=TEST_USER_ID, email="test-user@example.com", email_verified=True),
-                User(id=OTHER_USER_ID, email="other-user@example.com", email_verified=True),
+                User(id=uuid.UUID(TEST_USER_ID), email="test-user@example.com", email_verified=True),
+                User(id=uuid.UUID(OTHER_USER_ID), email="other-user@example.com", email_verified=True),
             ]
         )
         await session.commit()

@@ -1,4 +1,5 @@
 from datetime import datetime
+from uuid import UUID
 
 from pydantic import BaseModel, Field
 
@@ -14,7 +15,7 @@ class ProjectUpdate(BaseModel):
 
 
 class ProjectOut(BaseModel):
-    id: str
+    id: UUID
     name: str
     monthly_budget_usd: float
     currency: str
@@ -31,7 +32,7 @@ class ApiKeyCreated(BaseModel):
 
 
 class ApiKeyOut(BaseModel):
-    id: str
+    id: UUID
     name: str
     key_prefix: str
     created_at: datetime

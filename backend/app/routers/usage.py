@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, select
@@ -23,14 +23,16 @@ async def get_usage_summary(
 ) -> UsageSummary:
     await _get_owned_project(db, project_id, user_id)
 
-    to = to or datetime.now(timezone.utc)
+    to = to or datetime.now(UTC)
     from_ = from_ or (to - timedelta(days=30))
 
     base_filter = (UsageLog.project_id == project_id, UsageLog.timestamp >= from_, UsageLog.timestamp <= to)
 
     total_result = await db.execute(
-        select(func.coalesce(func.sum(UsageLog.cost_usd), 0), func.coalesce(func.sum(UsageLog.tokens_input + UsageLog.tokens_output), 0))
-        .where(*base_filter)
+        select(
+            func.coalesce(func.sum(UsageLog.cost_usd), 0),
+            func.coalesce(func.sum(UsageLog.tokens_input + UsageLog.tokens_output), 0),
+        ).where(*base_filter)
     )
     total_cost, total_tokens = total_result.one()
 
@@ -51,9 +53,7 @@ async def get_usage_summary(
     by_model = [ModelCost(model=m, cost=float(c), tokens=int(t)) for m, c, t in model_result.all()]
 
     provider_result = await db.execute(
-        select(UsageLog.provider, func.sum(UsageLog.cost_usd))
-        .where(*base_filter)
-        .group_by(UsageLog.provider)
+        select(UsageLog.provider, func.sum(UsageLog.cost_usd)).where(*base_filter).group_by(UsageLog.provider)
     )
     provider_rows = provider_result.all()
     total_provider_cost = float(total_cost) or 1.0
@@ -100,11 +100,7 @@ async def get_usage_logs(
     total = count_result.scalar_one()
 
     result = await db.execute(
-        select(UsageLog)
-        .where(*filters)
-        .order_by(UsageLog.timestamp.desc())
-        .offset((page - 1) * limit)
-        .limit(limit)
+        select(UsageLog).where(*filters).order_by(UsageLog.timestamp.desc()).offset((page - 1) * limit).limit(limit)
     )
     logs = result.scalars().all()
 

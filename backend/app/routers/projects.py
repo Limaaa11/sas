@@ -6,7 +6,7 @@ from app.dependencies import get_db
 from app.models.database import ApiKey, Organization, Project
 from app.schemas.project import ApiKeyCreated, ApiKeyOut, ProjectCreate, ProjectOut, ProjectUpdate
 from app.utils.logger import get_logger
-from app.utils.security import get_current_user_id, generate_api_key
+from app.utils.security import generate_api_key, get_current_user_id
 
 router = APIRouter(prefix="/v1", tags=["projects"])
 logger = get_logger(__name__)
@@ -105,9 +105,7 @@ async def list_api_keys(
     db: AsyncSession = Depends(get_db),
 ) -> list[ApiKey]:
     await _get_owned_project(db, project_id, user_id)
-    result = await db.execute(
-        select(ApiKey).where(ApiKey.project_id == project_id, ApiKey.revoked_at.is_(None))
-    )
+    result = await db.execute(select(ApiKey).where(ApiKey.project_id == project_id, ApiKey.revoked_at.is_(None)))
     return list(result.scalars().all())
 
 

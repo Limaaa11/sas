@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
@@ -48,7 +48,7 @@ async def export_my_data(
         "organizations": [{"id": str(o.id), "name": o.name} for o in orgs],
         "projects": [{"id": str(p.id), "name": p.name, "budget": float(p.monthly_budget_usd)} for p in projects],
         "usage_logs_count": len(logs),
-        "exported_at": datetime.now(timezone.utc).isoformat(),
+        "exported_at": datetime.now(UTC).isoformat(),
     }
 
 
@@ -63,7 +63,7 @@ async def delete_account(
     if user is None:
         return {"status": "not_found"}
 
-    user.deleted_at = datetime.now(timezone.utc)
+    user.deleted_at = datetime.now(UTC)
     user.email = f"deleted_{user.id}@deleted.local"
     await db.commit()
 

@@ -67,9 +67,7 @@ async def test_dispatch_alert_missing_config_returns_false():
 
 @pytest.mark.asyncio
 async def test_discord_failure_does_not_raise():
-    dispatcher = _make_dispatcher_with_mock_client(
-        [httpx.TransportError("connection refused")] * 3
-    )
+    dispatcher = _make_dispatcher_with_mock_client([httpx.TransportError("connection refused")] * 3)
     result = await dispatcher.send_discord_alert("https://discord.com/api/webhooks/fake", "My App", 450.0, 500.0)
     assert result is False
 

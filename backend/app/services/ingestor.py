@@ -2,7 +2,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.database import ApiKey, UsageLog
 from app.schemas.usage import UsageLogIngestRequest
-from app.services.cost_calculator import calculate_cost
 from app.utils.logger import get_logger
 
 logger = get_logger(__name__)

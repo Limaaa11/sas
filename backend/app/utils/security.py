@@ -3,34 +3,27 @@ import hmac
 import json
 import secrets
 
+import httpx
 from cryptography.fernet import Fernet
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from jose import JWTError, jwt
 
 from app.config import Settings, get_settings
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
-JWT_ALGORITHM = "HS256"  # Supabase project JWT secret uses HS256 by default
-
 
 # ---------------------------------------------------------------------------
-# JWT (Supabase Auth session tokens)
+# Supabase Auth session tokens
+#
+# Verified against Supabase's own /auth/v1/user endpoint rather than locally
+# with the project's shared JWT secret. Supabase's docs now actively
+# recommend against local shared-secret verification (a leaked secret lets
+# anyone impersonate any user, and there's no way to detect it happened) --
+# see https://supabase.com/docs/guides/auth/jwts#verifying-a-jwt-from-supabase.
+# This also works unchanged whether the project signs with the legacy HS256
+# secret or newer asymmetric signing keys.
 # ---------------------------------------------------------------------------
-def decode_jwt(token: str, settings: Settings) -> dict:
-    try:
-        payload = jwt.decode(
-            token,
-            settings.supabase_jwt_secret,
-            algorithms=[JWT_ALGORITHM],
-            audience="authenticated",
-        )
-    except JWTError as exc:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token") from exc
-    return payload
-
-
 async def get_current_user_id(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     settings: Settings = Depends(get_settings),
@@ -38,8 +31,22 @@ async def get_current_user_id(
     if credentials is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Missing bearer token")
 
-    payload = decode_jwt(credentials.credentials, settings)
-    user_id = payload.get("sub")
+    async with httpx.AsyncClient(timeout=5.0) as client:
+        try:
+            response = await client.get(
+                f"{settings.supabase_url}/auth/v1/user",
+                headers={
+                    "apikey": settings.supabase_anon_key,
+                    "Authorization": f"Bearer {credentials.credentials}",
+                },
+            )
+        except httpx.HTTPError as exc:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Could not verify token") from exc
+
+    if response.status_code != 200:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token")
+
+    user_id = response.json().get("id")
     if not user_id:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token missing subject claim")
     return user_id

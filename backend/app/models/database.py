@@ -132,9 +132,7 @@ class Alert(Base):
 
     __table_args__ = (
         CheckConstraint("type IN ('budget_limit', 'anomaly')", name="chk_alert_type"),
-        CheckConstraint(
-            "channel IN ('email', 'slack', 'discord', 'telegram', 'webhook')", name="chk_alert_channel"
-        ),
+        CheckConstraint("channel IN ('email', 'slack', 'discord', 'telegram', 'webhook')", name="chk_alert_channel"),
     )
 
     project: Mapped["Project"] = relationship(back_populates="alerts")

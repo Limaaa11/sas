@@ -1,4 +1,5 @@
 from datetime import datetime
+from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -36,7 +37,7 @@ class AlertUpdate(BaseModel):
 
 
 class AlertOut(BaseModel):
-    id: str
+    id: UUID
     name: str
     type: str
     threshold_usd: float

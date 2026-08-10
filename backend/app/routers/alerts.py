@@ -107,7 +107,11 @@ async def test_alert(
 
     dispatcher = AlertDispatcher()
     rule = {"channel": alert.channel, **alert.config}
-    project_data = {"name": project.name, "current_spend": float(alert.threshold_usd), "budget": float(project.monthly_budget_usd)}
+    project_data = {
+        "name": project.name,
+        "current_spend": float(alert.threshold_usd),
+        "budget": float(project.monthly_budget_usd),
+    }
 
     success = await dispatcher.dispatch_alert(rule, project_data)
     return {"status": "sent" if success else "failed"}
