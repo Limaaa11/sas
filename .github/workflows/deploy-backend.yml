@@ -2,12 +2,12 @@ name: Deploy Backend
 
 on:
   push:
-    branches: [main]
+    branches: [claude/project-understanding-ftw54m]
     paths:
       - "backend/**"
       - ".github/workflows/deploy-backend.yml"
   pull_request:
-    branches: [main]
+    branches: [claude/project-understanding-ftw54m]
     paths:
       - "backend/**"
 
@@ -56,7 +56,7 @@ jobs:
   deploy:
     name: Deploy to Fly.io
     needs: test
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    if: github.ref == 'refs/heads/claude/project-understanding-ftw54m' && github.event_name == 'push'
     runs-on: ubuntu-latest
     concurrency:
       group: deploy-backend-production
