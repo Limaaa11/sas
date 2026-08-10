@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 // Route group (app)'s pages -- see app/(app)/layout.tsx, which relies on
 // this redirect happening before it ever renders.
-const PROTECTED_PREFIXES = ["/dashboard", "/logs", "/settings"];
+const PROTECTED_PREFIXES = ["/dashboard", "/projects", "/logs", "/settings"];
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
