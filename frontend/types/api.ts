@@ -28,7 +28,12 @@ export interface ProviderCost {
 
 export interface UsageSummary {
   project_id: string;
+  /** Spend within the requested from/to window. */
   total_cost_usd: number;
+  /** Spend since the 1st of the current month. Always use this (not
+   * total_cost_usd) against monthly_budget_usd -- the budget is a
+   * calendar-month figure and doesn't track the selected date range. */
+  month_to_date_cost_usd: number;
   total_tokens: number;
   daily_costs: DailyCost[];
   by_model: ModelCost[];

@@ -113,18 +113,27 @@ function KpiGrid({
   project: Project;
   usage: NonNullable<ReturnType<typeof useProjectUsage>["data"]>;
 }) {
+  // Deliberately month-to-date, not usage.total_cost_usd: the latter covers
+  // the selected range, so dividing a 90-day total by a monthly budget
+  // reported percentages roughly 3x too high.
   const percentUsed =
-    project.monthly_budget_usd > 0 ? (usage.total_cost_usd / project.monthly_budget_usd) * 100 : 0;
+    project.monthly_budget_usd > 0
+      ? (usage.month_to_date_cost_usd / project.monthly_budget_usd) * 100
+      : 0;
   const trend = computeTrend(usage.daily_costs);
 
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <KpiCard label="Total spent" value={formatUsd(usage.total_cost_usd)} />
+      <KpiCard label="Total spent" value={formatUsd(usage.total_cost_usd)} hint="Selected range" />
       <KpiCard label="Monthly budget" value={formatUsd(project.monthly_budget_usd)} />
       <KpiCard
         label="Budget used"
         value={`${percentUsed.toFixed(1)}%`}
-        hint={percentUsed >= 80 ? "Approaching budget limit" : undefined}
+        hint={
+          percentUsed >= 80
+            ? "Approaching budget limit"
+            : `${formatUsd(usage.month_to_date_cost_usd)} this month`
+        }
       />
       <KpiCard
         label="7-day trend"

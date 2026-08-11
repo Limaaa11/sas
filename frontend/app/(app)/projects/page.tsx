@@ -74,7 +74,8 @@ function ProjectBudgetRow({
   project: Project;
   usage: { data?: UsageSummary; isLoading: boolean; isError: boolean };
 }) {
-  const spent = usage.data?.total_cost_usd ?? 0;
+  // month-to-date, matching the calendar-month budget it's divided by.
+  const spent = usage.data?.month_to_date_cost_usd ?? 0;
   const percentUsed =
     project.monthly_budget_usd > 0 ? (spent / project.monthly_budget_usd) * 100 : 0;
   const isOverBudget = percentUsed >= 100;
