@@ -8,6 +8,7 @@ from app.config import get_settings
 from app.dependencies import get_db
 from app.models.database import ApiKey
 from app.schemas.usage import UsageLogIngestRequest, UsageLogIngestResponse
+from app.services.alert_evaluator import evaluate_project_alerts
 from app.services.cost_calculator import calculate_cost
 from app.services.ingestor import UsageLogIngestor
 from app.utils.logger import get_logger
@@ -58,6 +59,8 @@ async def ingest(
         cost_usd=cost_usd,
     )
     background_tasks.add_task(ingestor.touch_last_used, db, db_key)
+    # Runs after the write above, so the spend it evaluates includes this call.
+    background_tasks.add_task(evaluate_project_alerts, db, str(db_key.project_id))
 
     logger.info(
         "ingest_accepted",

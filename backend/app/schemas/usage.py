@@ -67,6 +67,11 @@ class ModelCost(BaseModel):
 class UsageSummary(BaseModel):
     project_id: str
     total_cost_usd: float
+    # Spend since the 1st of the current month, independent of the requested
+    # from/to window -- monthly_budget_usd is a calendar-month budget, so a
+    # "% of budget used" figure computed from total_cost_usd would be wrong
+    # for any range other than exactly this month.
+    month_to_date_cost_usd: float
     total_tokens: int
     daily_costs: list[DailyCost]
     by_model: list[ModelCost]

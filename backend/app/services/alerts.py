@@ -98,6 +98,31 @@ class AlertDispatcher:
         logger.info("telegram_alert_sent", project_name=project_name, success=success)
         return success
 
+    async def send_slack_alert(self, webhook_url: str, project_name: str, current_spend: float, budget: float) -> bool:
+        """Slack incoming webhooks only accept their own message schema --
+        posting the generic webhook payload gets rejected with 400
+        invalid_payload, so this needs its own formatting."""
+        percentage = (current_spend / budget * 100) if budget else 0
+        payload = {
+            "text": f":warning: *Budget Alert* — {project_name}",
+            "blocks": [
+                {
+                    "type": "section",
+                    "text": {
+                        "type": "mrkdwn",
+                        "text": (
+                            f":warning: *Budget Alert*\n"
+                            f"*{project_name}* has reached *${current_spend:.2f}* of its "
+                            f"*${budget:.2f}* monthly budget ({percentage:.1f}%)."
+                        ),
+                    },
+                }
+            ],
+        }
+        success = await self._post_with_retry(webhook_url, payload)
+        logger.info("slack_alert_sent", project_name=project_name, success=success)
+        return success
+
     async def send_webhook_alert(
         self, webhook_url: str, project_name: str, current_spend: float, budget: float
     ) -> bool:
@@ -128,9 +153,13 @@ class AlertDispatcher:
                 return await self.send_discord_alert(rule["webhook_url"], name, spend, budget)
             if channel == "telegram":
                 return await self.send_telegram_alert(rule["bot_token"], rule["chat_id"], name, spend, budget)
-            if channel in ("webhook", "slack"):
+            if channel == "slack":
+                return await self.send_slack_alert(rule["webhook_url"], name, spend, budget)
+            if channel == "webhook":
                 return await self.send_webhook_alert(rule["webhook_url"], name, spend, budget)
 
+            # 'email' is accepted by the schema but has no delivery path yet --
+            # log it loudly rather than silently reporting success.
             logger.warning("alert_unsupported_channel", channel=channel)
             return False
         except KeyError as exc:

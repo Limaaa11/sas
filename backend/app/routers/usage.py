@@ -8,6 +8,7 @@ from app.dependencies import get_db
 from app.models.database import UsageLog
 from app.routers.projects import _get_owned_project
 from app.schemas.usage import DailyCost, ModelCost, PaginatedLogs, ProviderCost, UsageLogOut, UsageSummary
+from app.services.budget import month_to_date_cost
 from app.utils.security import get_current_user_id
 
 router = APIRouter(prefix="/v1", tags=["usage"])
@@ -65,6 +66,7 @@ async def get_usage_summary(
     return UsageSummary(
         project_id=project_id,
         total_cost_usd=float(total_cost),
+        month_to_date_cost_usd=await month_to_date_cost(db, project_id),
         total_tokens=int(total_tokens),
         daily_costs=daily_costs,
         by_model=by_model,
