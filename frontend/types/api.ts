@@ -71,6 +71,8 @@ export interface ApiKey {
 export interface ApiKeyCreated {
   id: string;
   key: string;
+  /** Signs SDK requests to /v1/ingest. Shown only once, like `key`. */
+  hmac_secret: string;
   key_prefix: string;
   created_at: string;
 }

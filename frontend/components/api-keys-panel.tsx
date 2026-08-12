@@ -13,10 +13,12 @@ function formatDate(value: string | null) {
   return new Date(value).toLocaleDateString();
 }
 
+type CopyTarget = "key" | "hmac_secret";
+
 export function ApiKeysPanel({ projectId }: { projectId: string }) {
   const queryClient = useQueryClient();
   const [revealedKey, setRevealedKey] = useState<ApiKeyCreated | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<CopyTarget | null>(null);
   const [confirmingRevoke, setConfirmingRevoke] = useState<string | null>(null);
 
   const {
@@ -45,11 +47,11 @@ export function ApiKeysPanel({ projectId }: { projectId: string }) {
     },
   });
 
-  const handleCopy = async () => {
+  const handleCopy = async (target: CopyTarget) => {
     if (!revealedKey) return;
-    await navigator.clipboard.writeText(revealedKey.key);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    await navigator.clipboard.writeText(revealedKey[target]);
+    setCopied(target);
+    setTimeout(() => setCopied(null), 2000);
   };
 
   return (
@@ -70,18 +72,49 @@ export function ApiKeysPanel({ projectId }: { projectId: string }) {
         )}
 
         {revealedKey && (
-          <div className="space-y-2 rounded-md border border-amber-500/50 bg-amber-500/10 p-3">
+          <div className="space-y-3 rounded-md border border-amber-500/50 bg-amber-500/10 p-3">
             <p className="text-xs font-medium text-amber-500">
-              Copy this key now — you won&apos;t be able to see it again.
+              Copy these now — you won&apos;t be able to see them again.
             </p>
-            <div className="flex items-center gap-2">
-              <code className="flex-1 overflow-x-auto rounded bg-background px-2 py-1.5 text-xs">
-                {revealedKey.key}
-              </code>
-              <Button variant="outline" size="sm" onClick={() => void handleCopy()}>
-                {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-              </Button>
+
+            <div className="space-y-1">
+              <p className="text-xs text-muted-foreground">API key ({"FINOPS_API_KEY"})</p>
+              <div className="flex items-center gap-2">
+                <code className="flex-1 overflow-x-auto rounded bg-background px-2 py-1.5 text-xs">
+                  {revealedKey.key}
+                </code>
+                <Button variant="outline" size="sm" onClick={() => void handleCopy("key")}>
+                  {copied === "key" ? (
+                    <Check className="h-3.5 w-3.5" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
+                </Button>
+              </div>
             </div>
+
+            <div className="space-y-1">
+              <p className="text-xs text-muted-foreground">
+                Signing secret ({"FINOPS_HMAC_SECRET"})
+              </p>
+              <div className="flex items-center gap-2">
+                <code className="flex-1 overflow-x-auto rounded bg-background px-2 py-1.5 text-xs">
+                  {revealedKey.hmac_secret}
+                </code>
+                <Button variant="outline" size="sm" onClick={() => void handleCopy("hmac_secret")}>
+                  {copied === "hmac_secret" ? (
+                    <Check className="h-3.5 w-3.5" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Optional — signs SDK requests so a tampered request in transit is rejected. The SDK
+                works without it, unsigned.
+              </p>
+            </div>
+
             <Button variant="ghost" size="sm" onClick={() => setRevealedKey(null)}>
               Done
             </Button>
