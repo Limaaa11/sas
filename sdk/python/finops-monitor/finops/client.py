@@ -59,9 +59,12 @@ class FinopsClient:
         timeout_seconds: float = 2.0,
         queue_db_path: str | None = None,
         disabled: bool = False,
+        hmac_secret: str | None = None,
         provider_clients: dict[str, Any] | None = None,
     ):
-        self._config = FinopsConfig.resolve(api_key, api_url, timeout_seconds, queue_db_path, disabled)
+        self._config = FinopsConfig.resolve(
+            api_key, api_url, timeout_seconds, queue_db_path, disabled, hmac_secret
+        )
         self._telemetry = TelemetryClient(self._config)
         self._provider_clients: dict[str, Any] = dict(provider_clients or {})
         self.chat = _Chat(self)

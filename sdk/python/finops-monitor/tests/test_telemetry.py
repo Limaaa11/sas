@@ -1,9 +1,10 @@
 import time
+from unittest.mock import MagicMock, patch
 
 import pytest
 
 from finops.config import FinopsConfig
-from finops.telemetry import LocalQueue, TelemetryClient, TelemetryEvent
+from finops.telemetry import LocalQueue, TelemetryClient, TelemetryEvent, _sign_payload
 
 
 def test_local_queue_push_pop_delete(tmp_path):
@@ -93,3 +94,93 @@ def test_disabled_client_never_queues(tmp_path):
     client.send(event)  # should be a no-op, no exception
     assert client.pending_count() == 0
     client.close(wait=False)
+
+
+# ---------------------------------------------------------------------------
+# Request signing
+# ---------------------------------------------------------------------------
+
+
+def _captured_request_headers(client, payload) -> dict:
+    """Runs the real _post (not monkeypatched away, unlike the fixtures
+    above) against a mocked urlopen, and returns the headers it built."""
+    fake_response = MagicMock()
+    fake_response.status = 200
+    fake_response.__enter__ = MagicMock(return_value=fake_response)
+    fake_response.__exit__ = MagicMock(return_value=False)
+
+    with patch("urllib.request.urlopen", return_value=fake_response) as mock_urlopen:
+        client._post(payload)
+
+    request = mock_urlopen.call_args.args[0]
+    return dict(request.headers)
+
+
+def test_post_signs_when_hmac_secret_configured(tmp_path):
+    config = FinopsConfig.resolve(
+        "pk_live_test", "http://localhost:9999", 0.5, str(tmp_path / "queue.db"), False, "sekrit"
+    )
+    client = TelemetryClient(config)
+    payload = {"provider": "openai", "model": "gpt-4o", "input_tokens": 10, "output_tokens": 5, "api_key": "pk_live_test"}
+
+    headers = _captured_request_headers(client, payload)
+
+    assert "X-signature" in headers  # urllib title-cases header names
+    signable = {k: v for k, v in payload.items() if k != "api_key"}
+    assert headers["X-signature"] == _sign_payload(signable, "sekrit")
+    client.close(wait=False)
+
+
+def test_post_omits_signature_without_hmac_secret(tmp_path):
+    """No secret configured (e.g. a key minted before signing existed) --
+    must send unsigned rather than error, matching the backend's
+    grandfathering of keys with no key_secret_encrypted."""
+    config = FinopsConfig.resolve("pk_live_test", "http://localhost:9999", 0.5, str(tmp_path / "queue.db"), False)
+    client = TelemetryClient(config)
+    payload = {"provider": "openai", "model": "gpt-4o", "input_tokens": 10, "output_tokens": 5, "api_key": "pk_live_test"}
+
+    headers = _captured_request_headers(client, payload)
+
+    assert "X-signature" not in headers
+    client.close(wait=False)
+
+
+def test_signature_excludes_api_key_from_signed_content(tmp_path):
+    """Signing over api_key (the bearer credential, sent in the same
+    request) would add no protection -- confirms it's actually excluded,
+    not just that *some* header gets sent."""
+    config = FinopsConfig.resolve(
+        "pk_live_test", "http://localhost:9999", 0.5, str(tmp_path / "queue.db"), False, "sekrit"
+    )
+    client = TelemetryClient(config)
+    payload_a = {"provider": "openai", "model": "gpt-4o", "input_tokens": 10, "output_tokens": 5, "api_key": "key-a"}
+    payload_b = {**payload_a, "api_key": "key-b"}
+
+    sig_a = _captured_request_headers(client, payload_a)["X-signature"]
+    sig_b = _captured_request_headers(client, payload_b)["X-signature"]
+
+    assert sig_a == sig_b
+    client.close(wait=False)
+
+
+def test_sdk_signature_matches_backend_algorithm():
+    """The SDK and the backend implement HMAC signing independently (the
+    SDK is a separately-installed, zero-dependency package and can't import
+    the backend). If the two ever compute different digests for the same
+    input, every signed request fails verification -- this pins them
+    together directly against backend/app/utils/security.py.
+    """
+    import sys
+    from pathlib import Path
+
+    backend_path = Path(__file__).resolve().parents[4] / "backend"
+    sys.path.insert(0, str(backend_path))
+    try:
+        from app.utils.security import sign_payload as backend_sign_payload
+    finally:
+        sys.path.remove(str(backend_path))
+
+    payload = {"provider": "openai", "model": "gpt-4o", "input_tokens": 10, "output_tokens": 5, "status": "success"}
+    secret = "shared-test-secret"
+
+    assert _sign_payload(payload, secret) == backend_sign_payload(payload, secret)

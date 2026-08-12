@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import hmac as hmac_lib
 import json
 import logging
 import os
@@ -20,6 +22,15 @@ logger = logging.getLogger("finops")
 DEFAULT_QUEUE_DB_PATH = str(Path.home() / ".finops" / "queue.db")
 RETRY_INTERVAL_SECONDS = 30
 MAX_QUEUE_BATCH = 50
+
+
+def _sign_payload(payload: dict, secret: str) -> str:
+    """Must match backend/app/utils/security.py::sign_payload byte for
+    byte: same key set (minus api_key), same json.dumps(sort_keys=True,
+    default=str), same HMAC-SHA256. Any drift between the two breaks every
+    signed request."""
+    message = json.dumps(payload, sort_keys=True, default=str)
+    return hmac_lib.new(secret.encode(), message.encode(), hashlib.sha256).hexdigest()
 
 
 @dataclass
@@ -128,13 +139,22 @@ class TelemetryClient:
 
     def _post(self, payload: dict) -> None:
         body = json.dumps(payload).encode("utf-8")
+        headers = {
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {self._config.api_key}",
+        }
+        if self._config.hmac_secret:
+            # Excludes api_key: it's already the bearer credential above, so
+            # signing over a dict that also contains it would prove nothing
+            # -- anyone who has it can recompute a matching signature too.
+            # Must match app/routers/ingest.py's `raw_body` minus `api_key`.
+            signable = {k: v for k, v in payload.items() if k != "api_key"}
+            headers["X-Signature"] = _sign_payload(signable, self._config.hmac_secret)
+
         req = urllib.request.Request(
             url=f"{self._config.api_url}/v1/ingest",
             data=body,
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {self._config.api_key}",
-            },
+            headers=headers,
             method="POST",
         )
         with urllib.request.urlopen(req, timeout=self._config.timeout_seconds) as resp:
