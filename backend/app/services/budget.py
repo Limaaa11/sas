@@ -6,6 +6,7 @@ not against whatever arbitrary window the dashboard happens to be showing.
 Keeping this in one place is what stops those two from drifting apart.
 """
 
+import uuid
 from datetime import UTC, datetime
 
 from sqlalchemy import func, select
@@ -20,7 +21,7 @@ def current_month_start(now: datetime | None = None) -> datetime:
     return now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
 
-async def month_to_date_cost(db: AsyncSession, project_id: str) -> float:
+async def month_to_date_cost(db: AsyncSession, project_id: uuid.UUID | str) -> float:
     """Total USD spent by a project since the 1st of the current month."""
     result = await db.execute(
         select(func.coalesce(func.sum(UsageLog.cost_usd), 0)).where(

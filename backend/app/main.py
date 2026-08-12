@@ -3,13 +3,10 @@ from contextlib import asynccontextmanager
 import sentry_sdk
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from slowapi import _rate_limit_exceeded_handler
-from slowapi.errors import RateLimitExceeded
 
 from app.config import get_settings
 from app.middleware.error_handler import register_exception_handlers
 from app.routers import alerts, auth, ingest, projects, usage
-from app.routers.ingest import limiter
 from app.utils.logger import configure_logging, get_logger
 
 settings = get_settings()
@@ -34,8 +31,6 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-app.state.limiter = limiter
-app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 register_exception_handlers(app)
 
 app.add_middleware(

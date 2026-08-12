@@ -1,12 +1,15 @@
+import uuid
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import Settings, get_settings
 from app.dependencies import get_db
 from app.models.database import ApiKey, Organization, Project
 from app.schemas.project import ApiKeyCreated, ApiKeyOut, ProjectCreate, ProjectOut, ProjectUpdate
 from app.utils.logger import get_logger
-from app.utils.security import generate_api_key, get_current_user_id
+from app.utils.security import encrypt_value, generate_api_key, generate_signing_secret, get_current_user_id
 
 router = APIRouter(prefix="/v1", tags=["projects"])
 logger = get_logger(__name__)
@@ -23,7 +26,7 @@ async def _get_or_create_organization(db: AsyncSession, user_id: str) -> Organiz
     return org
 
 
-async def _get_owned_project(db: AsyncSession, project_id: str, user_id: str) -> Project:
+async def _get_owned_project(db: AsyncSession, project_id: uuid.UUID, user_id: str) -> Project:
     result = await db.execute(
         select(Project).join(Organization).where(Project.id == project_id, Organization.owner_id == user_id)
     )
@@ -64,7 +67,7 @@ async def list_projects(
 
 @router.patch("/projects/{project_id}", response_model=ProjectOut)
 async def update_project(
-    project_id: str,
+    project_id: uuid.UUID,
     payload: ProjectUpdate,
     user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
@@ -81,26 +84,40 @@ async def update_project(
 
 @router.post("/projects/{project_id}/keys", response_model=ApiKeyCreated, status_code=status.HTTP_201_CREATED)
 async def create_api_key(
-    project_id: str,
+    project_id: uuid.UUID,
     user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> ApiKeyCreated:
     project = await _get_owned_project(db, project_id, user_id)
 
     full_key, key_prefix, key_hash = generate_api_key()
-    db_key = ApiKey(project_id=project.id, name="Default Key", key_prefix=key_prefix, key_hash=key_hash)
+    signing_secret = generate_signing_secret()
+    db_key = ApiKey(
+        project_id=project.id,
+        name="Default Key",
+        key_prefix=key_prefix,
+        key_hash=key_hash,
+        key_secret_encrypted=encrypt_value(signing_secret, settings),
+    )
     db.add(db_key)
     await db.commit()
     await db.refresh(db_key)
 
     logger.info("api_key_created", project_id=str(project.id), key_id=str(db_key.id), user_id=user_id)
 
-    return ApiKeyCreated(id=str(db_key.id), key=full_key, key_prefix=key_prefix, created_at=db_key.created_at)
+    return ApiKeyCreated(
+        id=str(db_key.id),
+        key=full_key,
+        hmac_secret=signing_secret,
+        key_prefix=key_prefix,
+        created_at=db_key.created_at,
+    )
 
 
 @router.get("/projects/{project_id}/keys", response_model=list[ApiKeyOut])
 async def list_api_keys(
-    project_id: str,
+    project_id: uuid.UUID,
     user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ) -> list[ApiKey]:
@@ -111,8 +128,8 @@ async def list_api_keys(
 
 @router.delete("/projects/{project_id}/keys/{key_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def revoke_api_key(
-    project_id: str,
-    key_id: str,
+    project_id: uuid.UUID,
+    key_id: uuid.UUID,
     user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ) -> None:
@@ -127,4 +144,4 @@ async def revoke_api_key(
     db_key.revoked_at = func.now()
     db_key.is_active = False
     await db.commit()
-    logger.info("api_key_revoked", key_id=key_id, user_id=user_id)
+    logger.info("api_key_revoked", key_id=str(key_id), user_id=user_id)

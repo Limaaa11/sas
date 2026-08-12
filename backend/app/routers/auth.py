@@ -1,11 +1,11 @@
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import get_db
-from app.models.database import Organization, Project, UsageLog, User
+from app.models.database import ApiKey, Organization, Project, UsageLog, User
 from app.utils.security import get_current_user_id
 
 router = APIRouter(prefix="/v1", tags=["auth"])
@@ -62,6 +62,18 @@ async def delete_account(
     user = result.scalar_one_or_none()
     if user is None:
         return {"status": "not_found"}
+
+    # deleted_at alone only stops *new* dashboard sessions (see
+    # get_current_user_id) -- it says nothing about API keys already issued,
+    # and /v1/ingest authenticates by key hash, not by session. Without this,
+    # a "deleted" account's SDK integrations kept ingesting usage
+    # indefinitely.
+    owned_projects = select(Project.id).join(Organization).where(Organization.owner_id == user_id)
+    await db.execute(
+        update(ApiKey)
+        .where(ApiKey.project_id.in_(owned_projects), ApiKey.revoked_at.is_(None))
+        .values(is_active=False, revoked_at=func.now())
+    )
 
     user.deleted_at = datetime.now(UTC)
     user.email = f"deleted_{user.id}@deleted.local"

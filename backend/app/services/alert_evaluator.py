@@ -14,10 +14,12 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import get_settings
 from app.models.database import Alert, AlertHistory, Project
 from app.services.alerts import AlertDispatcher
 from app.services.budget import month_to_date_cost
 from app.utils.logger import get_logger
+from app.utils.security import decrypt_config
 
 logger = get_logger(__name__)
 
@@ -67,8 +69,9 @@ async def evaluate_project_alerts(db: AsyncSession, project_id: str) -> None:
                     f"{project.name} reached ${spend:.2f} of its "
                     f"${float(project.monthly_budget_usd):.2f} monthly budget"
                 )
+                decrypted_config = decrypt_config(alert.config or {}, get_settings())
                 delivered = await dispatcher.dispatch_alert(
-                    {"channel": alert.channel, **(alert.config or {})},
+                    {"channel": alert.channel, **decrypted_config},
                     {
                         "name": project.name,
                         "current_spend": spend,

@@ -1,3 +1,4 @@
+import uuid
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, Query
@@ -16,7 +17,7 @@ router = APIRouter(prefix="/v1", tags=["usage"])
 
 @router.get("/projects/{project_id}/usage", response_model=UsageSummary)
 async def get_usage_summary(
-    project_id: str,
+    project_id: uuid.UUID,
     from_: datetime | None = Query(default=None, alias="from"),
     to: datetime | None = Query(default=None),
     user_id: str = Depends(get_current_user_id),
@@ -64,7 +65,7 @@ async def get_usage_summary(
     ]
 
     return UsageSummary(
-        project_id=project_id,
+        project_id=str(project_id),
         total_cost_usd=float(total_cost),
         month_to_date_cost_usd=await month_to_date_cost(db, project_id),
         total_tokens=int(total_tokens),
@@ -76,7 +77,7 @@ async def get_usage_summary(
 
 @router.get("/projects/{project_id}/usage/logs", response_model=PaginatedLogs)
 async def get_usage_logs(
-    project_id: str,
+    project_id: uuid.UUID,
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=100, ge=1, le=1000),
     model: str | None = Query(default=None),

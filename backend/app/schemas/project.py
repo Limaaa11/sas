@@ -27,6 +27,7 @@ class ProjectOut(BaseModel):
 class ApiKeyCreated(BaseModel):
     id: str
     key: str = Field(..., description="Full secret, shown only once")
+    hmac_secret: str = Field(..., description="Signs /v1/ingest requests. Shown only once")
     key_prefix: str
     created_at: datetime
 

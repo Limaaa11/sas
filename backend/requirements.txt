@@ -11,8 +11,8 @@ alembic==1.13.2
 pydantic==2.9.2
 pydantic-settings==2.5.2
 
-# Rate limiting / cache
-slowapi==0.1.9
+# Rate limiting (per-verified-key, see app/services/rate_limiter.py) / cache
+limits==5.8.0
 redis==5.0.8
 
 # HTTP client (alerts, webhooks)

@@ -61,3 +61,26 @@ async def test_delete_account_twice_is_idempotent(client):
     # user row still exists (now anonymized), so the second call re-runs the
     # same anonymization rather than erroring
     assert second.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_delete_account_revokes_api_keys(client, db_session):
+    """deleted_at alone only blocks new dashboard sessions; SDK ingestion
+    authenticates by key hash and doesn't look at the owning user at all, so
+    a "deleted" account's keys had kept working indefinitely without this."""
+    from sqlalchemy import select
+
+    from app.models.database import ApiKey
+
+    project = await client.post("/v1/projects", json={"name": "P"})
+    project_id = project.json()["id"]
+    key = await client.post(f"/v1/projects/{project_id}/keys")
+    key_id = key.json()["id"]
+
+    response = await client.delete("/v1/privacy/delete-account")
+    assert response.status_code == 200
+
+    result = await db_session.execute(select(ApiKey).where(ApiKey.id == key_id))
+    db_key = result.scalar_one()
+    assert db_key.is_active is False
+    assert db_key.revoked_at is not None
