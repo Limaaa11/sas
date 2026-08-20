@@ -115,6 +115,8 @@ class TelemetryClient:
         self._executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="finops-telemetry")
         self._stop_event = threading.Event()
         self._retry_thread: threading.Thread | None = None
+        self._warned = False
+        self._warn_lock = threading.Lock()
 
         if not config.disabled:
             self._retry_thread = threading.Thread(target=self._retry_loop, daemon=True)
@@ -127,15 +129,47 @@ class TelemetryClient:
             return
         self._executor.submit(self._send_or_queue, event.to_payload(self._config.api_key))
 
+    def _warn_once(self, message: str) -> None:
+        """Telemetry failures must never crash the caller, but they also
+        shouldn't be invisible: logging only at debug meant a misconfigured
+        SDK looked like it was working while the dashboard stayed empty
+        forever. First failure warns; the rest stay at debug so a long
+        outage doesn't flood the app's logs.
+        """
+        with self._warn_lock:
+            first = not self._warned
+            self._warned = True
+        logger.warning(message) if first else logger.debug(message)
+
     def _send_or_queue(self, payload: dict) -> None:
         try:
             self._post(payload)
+        except urllib.error.HTTPError as exc:
+            # A 4xx (other than 429) is a permanent rejection -- wrong
+            # api_key, bad signature, malformed payload. Queuing it would
+            # retry forever and never succeed, so drop it and say why.
+            if 400 <= exc.code < 500 and exc.code != 429:
+                self._warn_once(
+                    f"finops: ingest rejected with HTTP {exc.code}; dropping event. "
+                    f"Check that api_key is correct and, if the key was issued with a "
+                    f"signing secret, that hmac_secret matches."
+                )
+                return
+            self._queue_for_retry(payload, exc)
         except Exception as exc:  # noqa: BLE001 - telemetry must never crash the app
-            logger.debug("finops: ingest failed (%s), queuing locally", exc)
-            try:
-                self._queue.push(payload)
-            except Exception:  # noqa: BLE001
-                logger.debug("finops: local queue write failed, dropping event")
+            self._queue_for_retry(payload, exc)
+
+    def _queue_for_retry(self, payload: dict, exc: Exception) -> None:
+        self._warn_once(
+            f"finops: could not reach {self._config.api_url} ({exc}). "
+            f"Events are queued locally and retried in the background."
+        )
+        if self._queue is None:
+            return
+        try:
+            self._queue.push(payload)
+        except Exception:  # noqa: BLE001
+            logger.debug("finops: local queue write failed, dropping event")
 
     def _post(self, payload: dict) -> None:
         body = json.dumps(payload).encode("utf-8")
@@ -172,15 +206,25 @@ class TelemetryClient:
         if not batch:
             return
 
-        sent_ids = []
+        settled_ids = []
         for row_id, payload in batch:
             try:
                 self._post(payload)
-                sent_ids.append(row_id)
+                settled_ids.append(row_id)
+            except urllib.error.HTTPError as exc:
+                if 400 <= exc.code < 500 and exc.code != 429:
+                    # Permanently rejected. Deleting it (rather than
+                    # breaking) matters: pop_batch always returns the oldest
+                    # rows first, so leaving one un-deletable event at the
+                    # head would block every later event behind it forever.
+                    logger.debug("finops: dropping permanently rejected event (HTTP %s)", exc.code)
+                    settled_ids.append(row_id)
+                    continue
+                break
             except Exception:  # noqa: BLE001
                 # Stop at first failure — API is likely still down, avoid hammering it.
                 break
-        self._queue.delete(sent_ids)
+        self._queue.delete(settled_ids)
 
     def pending_count(self) -> int:
         return self._queue.size() if self._queue else 0

@@ -1,4 +1,6 @@
+import logging
 import time
+import urllib.error
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -184,3 +186,93 @@ def test_sdk_signature_matches_backend_algorithm():
     secret = "shared-test-secret"
 
     assert _sign_payload(payload, secret) == backend_sign_payload(payload, secret)
+
+
+# ---------------------------------------------------------------------------
+# Failure handling: permanent rejections vs. transient outages
+# ---------------------------------------------------------------------------
+
+
+def _http_error(code: int) -> urllib.error.HTTPError:
+    return urllib.error.HTTPError("http://x/v1/ingest", code, "nope", {}, None)
+
+
+def _raise(exc: Exception):
+    def _post(payload):
+        raise exc
+
+    return _post
+
+
+def test_permanent_rejection_is_dropped_not_queued(config, monkeypatch):
+    """A 401 (bad key/signature) will never succeed on retry -- queuing it
+    would mean retrying forever against a queue that can never drain."""
+    client = TelemetryClient(config)
+    monkeypatch.setattr(client, "_post", _raise(_http_error(401)))
+
+    event = TelemetryEvent(provider="openai", model="gpt-4o", input_tokens=1, output_tokens=1, latency_ms=1)
+    client.send(event)
+    client._executor.shutdown(wait=True)
+
+    assert client.pending_count() == 0
+    client.close(wait=False)
+
+
+def test_server_error_is_queued_for_retry(config, monkeypatch):
+    """A 5xx is transient -- keep the event and retry it later."""
+    client = TelemetryClient(config)
+    monkeypatch.setattr(client, "_post", _raise(_http_error(503)))
+
+    event = TelemetryEvent(provider="openai", model="gpt-4o", input_tokens=1, output_tokens=1, latency_ms=1)
+    client.send(event)
+    client._executor.shutdown(wait=True)
+
+    assert client.pending_count() == 1
+    client.close(wait=False)
+
+
+def test_rate_limit_is_queued_for_retry(config, monkeypatch):
+    """429 is a 4xx but explicitly retryable -- must not be dropped."""
+    client = TelemetryClient(config)
+    monkeypatch.setattr(client, "_post", _raise(_http_error(429)))
+
+    event = TelemetryEvent(provider="openai", model="gpt-4o", input_tokens=1, output_tokens=1, latency_ms=1)
+    client.send(event)
+    client._executor.shutdown(wait=True)
+
+    assert client.pending_count() == 1
+    client.close(wait=False)
+
+
+def test_first_failure_warns_so_it_is_not_silent(config, monkeypatch, caplog):
+    """The original bug: failures logged at debug only, so a misconfigured
+    SDK looked healthy while the dashboard stayed empty forever."""
+    client = TelemetryClient(config)
+    monkeypatch.setattr(client, "_post", _raise(ConnectionError("refused")))
+
+    event = TelemetryEvent(provider="openai", model="gpt-4o", input_tokens=1, output_tokens=1, latency_ms=1)
+    with caplog.at_level(logging.WARNING, logger="finops"):
+        client.send(event)
+        client._executor.shutdown(wait=True)
+
+    assert any(record.levelno == logging.WARNING for record in caplog.records)
+    client.close(wait=False)
+
+
+def test_poison_event_does_not_block_the_queue_forever(config, monkeypatch):
+    """pop_batch returns oldest-first, so a permanently-rejected event at
+    the head would stop everything behind it from ever draining."""
+    client = TelemetryClient(config)
+    client._queue.push({"api_key": "k", "model": "poison"})
+    client._queue.push({"api_key": "k", "model": "good"})
+    assert client.pending_count() == 2
+
+    def post(payload):
+        if payload.get("model") == "poison":
+            raise _http_error(401)
+
+    monkeypatch.setattr(client, "_post", post)
+    client.flush_queue()
+
+    assert client.pending_count() == 0
+    client.close(wait=False)

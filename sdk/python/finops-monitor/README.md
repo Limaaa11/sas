@@ -2,7 +2,7 @@
 
 **Know what you're spending on LLMs. In 3 lines of code.**
 
-`finops-monitor` is the Python SDK for [LLM-Guard](https://finops.app) — a lightweight
+`finops-monitor` is the Python SDK for [LLM-Guard](https://sas-steel.vercel.app) — a lightweight
 cost tracker for OpenAI, Anthropic, and Google Gemini API calls. It wraps your
 existing provider client, measures cost/latency/tokens on every call, and
 ships that telemetry to your FinOps dashboard in the background.
@@ -19,6 +19,10 @@ pip install google-generativeai  # for Gemini models
 ```
 
 ## Quick Start
+
+Create a project at [the dashboard](https://sas-steel.vercel.app), then grab an
+API key from **Settings → API Keys** (shown once, along with an optional
+signing secret):
 
 ```python
 from finops import FinopsClient
@@ -41,8 +45,9 @@ picks the right one based on the `model` name.
 ```python
 # Explicit config
 client = FinopsClient(
-    api_key="pk_live_xxx",       # or set FINOPS_API_KEY env var
-    api_url="https://api.finops.app",  # or set FINOPS_API_URL env var
+    api_key="pk_live_xxx",        # or set FINOPS_API_KEY env var
+    hmac_secret="...",            # or set FINOPS_HMAC_SECRET env var
+    api_url="https://llm-guard-api.fly.dev",  # or set FINOPS_API_URL env var
     timeout_seconds=2.0,          # ingest HTTP timeout
 )
 ```
@@ -50,7 +55,24 @@ client = FinopsClient(
 | Env var | Purpose |
 |---|---|
 | `FINOPS_API_KEY` | Your LLM-Guard project API key |
-| `FINOPS_API_URL` | Override the ingest endpoint (default `https://api.finops.app`) |
+| `FINOPS_HMAC_SECRET` | Signs each request so a tampered payload is rejected. Issued alongside the API key; optional, but keys issued with one **must** send it |
+| `FINOPS_API_URL` | Override the ingest endpoint (default `https://llm-guard-api.fly.dev`) |
+
+## Troubleshooting
+
+**Dashboard stays empty?** Telemetry never raises into your app, so a
+misconfiguration can't crash anything — but it does log. Turn on logging to
+see why events aren't landing:
+
+```python
+import logging
+logging.basicConfig(level=logging.WARNING)  # the SDK logs under the "finops" logger
+```
+
+A `401` means the `api_key` is wrong, or the key was issued with a signing
+secret and `hmac_secret` is missing/mismatched. Anything else (network
+errors, `5xx`) is treated as transient: the event is queued locally and
+retried automatically.
 
 ## Supported Providers
 
@@ -105,4 +127,4 @@ client = FinopsClient(disabled=True)
 ## See Also
 
 - [ARCHITECTURE.md](./ARCHITECTURE.md) — how the send/queue/retry pipeline works
-- [LLM-Guard Dashboard](https://finops.app) — view your usage
+- [LLM-Guard Dashboard](https://sas-steel.vercel.app) — view your usage

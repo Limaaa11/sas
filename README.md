@@ -37,9 +37,10 @@ response = client.chat.completions.create(model="gpt-4o", messages=[...])
 
 ## Early Access
 
-We're looking for early adopters to test LLM-Guard with.
+LLM-Guard is live and looking for early adopters.
 
-👉 **[Join the waitlist](https://finops.app)** (launches Semana 8)
+👉 **[Try it now](https://sas-steel.vercel.app)** — sign in with GitHub, create a
+project, and grab an API key. Free during beta.
 
 ## Tech Stack
 
@@ -68,9 +69,8 @@ We're looking for early adopters to test LLM-Guard with.
 
 ## Support
 
-- 📧 Email: [support@llm-guard.dev](mailto:support@llm-guard.dev)
-- 💬 Discord: [Join community](#)
-- 🐦 Twitter: [@llmguard](#)
+Open a [GitHub issue](https://github.com/Limaaa11/sas/issues) — that's the
+fastest way to reach us during beta.
 
 ---
 

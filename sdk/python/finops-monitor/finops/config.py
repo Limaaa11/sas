@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from finops.exceptions import FinopsConfigError
 
-DEFAULT_API_URL = "https://api.finops.app"
+DEFAULT_API_URL = "https://llm-guard-api.fly.dev"
 ENV_API_KEY = "FINOPS_API_KEY"
 ENV_API_URL = "FINOPS_API_URL"
 ENV_HMAC_SECRET = "FINOPS_HMAC_SECRET"

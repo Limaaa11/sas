@@ -60,3 +60,7 @@ supabase/.branches/
 # Logs
 *.log
 .vercel
+
+# Python build artifacts (SDK packaging)
+*.egg-info/
+dist/
